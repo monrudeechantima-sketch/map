@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>แผนที่อ้อย NDVI</title>
+<link href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@3/dist/pmtiles.js"></script>
+<style>
+  body { margin:0; font-family: "Sarabun","Segoe UI",sans-serif; }
+  #map { position:absolute; inset:0; }
+  #legend { position:absolute; left:10px; bottom:30px; background:#fff; padding:10px 14px;
+            border-radius:8px; box-shadow:0 1px 6px rgba(0,0,0,.3); font-size:14px; line-height:1.5; }
+  #legend div { display:flex; align-items:center; }
+  #legend i { width:16px; height:16px; margin-right:8px; border:1px solid #555; display:inline-block; }
+  #title { position:absolute; left:10px; top:10px; background:#fff; padding:6px 12px; border-radius:8px;
+           box-shadow:0 1px 6px rgba(0,0,0,.3); font-weight:600; }
+  .maplibregl-popup-content { font-size:13px; max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="title">แผนที่สถานะแปลงอ้อย (NDVI)</div>
+<div id="legend">
+  <b>สถานะ</b>
+  <div><i style="background:#e00000"></i>ตัดแล้ว / NDVI ต่ำ (1)</div>
+  <div><i style="background:#ffff00"></i>ระดับ 2</div>
+  <div><i style="background:#ffa500"></i>ระดับ 3</div>
+  <div><i style="background:#99ff00"></i>ยังไม่ตัด / NDVI สูง (4)</div>
+</div>
+
+<script>
+// ===== ตั้งค่า (แก้ได้) =====
+const PMTILES_FILE = "cane.pmtiles";
+const LAYER_NAME   = "plots";
+// ระบบจะอ่านสีจาก field "gridcode" (1-4) หรือ "status" (ข้อความ) อัตโนมัติ
+// ถ้าไฟล์ของคุณใช้ชื่อ field อื่น ให้เพิ่มชื่อที่นี่:
+const EXTRA_FIELDS = ["class", "Status", "STATUS"];
+// ============================
+
+const PMTILES_URL = new URL(PMTILES_FILE, location.href).href;
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
+const archive = new pmtiles.PMTiles(PMTILES_URL);
+protocol.add(archive);
+
+// ใช้ค่าจาก field แรกที่มีข้อมูล
+const getters = ["gridcode", "status", ...EXTRA_FIELDS].map(f => ["to-string", ["coalesce", ["get", f], ""]]);
+const valueExpr = getters.reduceRight((rest, g) => ["case", ["!=", g, ""], g, rest], "");
+
+const RED = "#e00000", YELLOW = "#ffff00", ORANGE = "#ffa500", GREEN = "#99ff00";
+
+const map = new maplibregl.Map({
+  container: "map",
+  center: [102.0, 14.5],
+  zoom: 9,
+  style: {
+    version: 8,
+    sources: {
+      imagery: {
+        type: "raster",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        tileSize: 256, maxzoom: 18, attribution: "Esri World Imagery"
+      },
+      cane: { type: "vector", url: "pmtiles://" + PMTILES_URL }
+    },
+    layers: [
+      { id: "imagery", type: "raster", source: "imagery" },
+      {
+        id: "plots-fill", type: "fill", source: "cane", "source-layer": LAYER_NAME,
+        paint: {
+          "fill-opacity": 0.85,
+          "fill-color": ["match", valueExpr,
+            "1", RED, "2", YELLOW, "3", ORANGE, "4", GREEN,
+            "ตัดเสร็จ", RED, "ตัดแล้ว", RED,
+            "ยังไม่ตัด", GREEN,
+            "ตัดบางส่วน", ORANGE, "เพิ่งตัด", ORANGE,
+            "#cccccc"]
+        }
+      },
+      {
+        id: "plots-line", type: "line", source: "cane", "source-layer": LAYER_NAME,
+        minzoom: 13, paint: { "line-color": "#000", "line-width": 0.6 }
+      }
+    ]
+  }
+});
+
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+
+archive.getHeader().then(h => {
+  map.fitBounds([[h.minLon, h.minLat], [h.maxLon, h.maxLat]], { padding: 30, animate: false });
+});
+
+map.on("click", "plots-fill", (e) => {
+  const props = e.features[0].properties;
+  const html = Object.entries(props).map(([k, v]) => `<b>${k}</b>: ${v}`).join("<br>");
+  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+});
+map.on("mouseenter", "plots-fill", () => map.getCanvas().style.cursor = "pointer");
+map.on("mouseleave", "plots-fill", () => map.getCanvas().style.cursor = "");
+</script>
+</body>
+</html>
