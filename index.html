@@ -3,104 +3,505 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>แผนที่อ้อย NDVI</title>
+<title>แผนที่สถานะแปลงอ้อย</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
 <link href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/pmtiles@3/dist/pmtiles.js"></script>
 <style>
-  body { margin:0; font-family: "Sarabun","Segoe UI",sans-serif; }
+  :root { --ink:#1d2a22; --mute:#5d6b63; --line:#dfe5e0; --soft:#f3f6f4; --brand:#1f6f43; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { font-family:"Sarabun","Segoe UI",Tahoma,sans-serif; color:var(--ink); font-size:15px; background:#fff; }
+  button, input, select { font:inherit; color:inherit; }
+  #app { display:flex; height:100%; }
+  #panel { width:410px; max-width:100%; display:flex; flex-direction:column; background:#fff;
+           border-right:1px solid var(--line); z-index:2; min-height:0; }
+  #mapwrap { position:relative; flex:1; min-width:0; min-height:0; }
   #map { position:absolute; inset:0; }
-  #legend { position:absolute; left:10px; bottom:30px; background:#fff; padding:10px 14px;
-            border-radius:8px; box-shadow:0 1px 6px rgba(0,0,0,.3); font-size:14px; line-height:1.5; }
-  #legend div { display:flex; align-items:center; }
-  #legend i { width:16px; height:16px; margin-right:8px; border:1px solid #555; display:inline-block; }
-  #title { position:absolute; left:10px; top:10px; background:#fff; padding:6px 12px; border-radius:8px;
-           box-shadow:0 1px 6px rgba(0,0,0,.3); font-weight:600; }
-  .maplibregl-popup-content { font-size:13px; max-height:260px; overflow:auto; }
+  .head { padding:12px 16px 6px; }
+  .head h1 { font-size:18px; margin:0; }
+  #updated { color:var(--mute); font-size:13px; }
+  #tabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid var(--line); }
+  #tabs button { background:none; border:0; padding:8px 14px; cursor:pointer; color:var(--mute);
+                 border-bottom:3px solid transparent; font-weight:600; }
+  #tabs button.on { color:var(--brand); border-bottom-color:var(--brand); }
+  #scroll { flex:1; overflow:auto; padding:12px 16px 24px; min-height:0; }
+  .searchbox { display:flex; gap:6px; }
+  .searchbox input { flex:1; padding:10px 12px; border:1px solid #b9c4bd; border-radius:8px; font-size:16px; min-width:0; }
+  .searchbox input:focus, select:focus, button:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+  .btn { background:#fff; border:1px solid #b9c4bd; border-radius:8px; padding:8px 12px; cursor:pointer; }
+  .btn:hover { background:var(--soft); }
+  .btn.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .hint { color:var(--mute); font-size:13px; margin:8px 0 0; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; }
+  .ex { background:var(--soft); border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:13px; cursor:pointer; }
+  #chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; min-height:0; }
+  .chip { background:#e6f2ea; color:#14472b; border-radius:99px; padding:2px 10px; font-size:13px; }
+  .filters { display:flex; gap:8px; margin:10px 0; }
+  select { flex:1; padding:8px; border:1px solid #b9c4bd; border-radius:8px; background:#fff; min-width:0; }
+  .card { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:12px 0; }
+  .card h2 { font-size:15px; margin:0 0 6px; }
+  .big { font-size:15px; }
+  .big b { font-size:20px; }
+  .bar { display:flex; height:12px; border-radius:6px; overflow:hidden; background:#ddd; margin:8px 0; }
+  .bar span { display:block; height:100%; }
+  .legend-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 0; font-size:14px; }
+  .dot { display:inline-block; width:12px; height:12px; border-radius:3px; border:1px solid #0003; margin-right:6px; vertical-align:-1px; }
+  .sentence { margin:8px 0 0; color:#33433a; }
+  .note { color:var(--mute); font-size:13px; margin:6px 0 0; }
+  .pill { display:inline-block; border-radius:99px; padding:1px 10px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+  .pill.cut { background:#e00000; color:#fff; }
+  .pill.part { background:#ffa500; color:#1d2a22; }
+  .pill.unc { background:#99ff00; color:#1d2a22; }
+  .pill.unk { background:#ccc; color:#1d2a22; }
+  .row { display:flex; width:100%; justify-content:space-between; gap:8px; text-align:left; background:#fff;
+         border:0; border-bottom:1px solid var(--line); padding:8px 4px; cursor:pointer; }
+  .row:hover { background:var(--soft); }
+  .row .l { min-width:0; }
+  .row .l b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .l small { color:var(--mute); }
+  .row .r { text-align:right; white-space:nowrap; }
+  .row .r small { display:block; color:var(--mute); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:6px 0 0; }
+  dt { color:var(--mute); } dd { margin:0; font-weight:600; }
+  .close { float:right; background:none; border:0; font-size:20px; line-height:1; cursor:pointer; color:var(--mute); }
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  .kpi { border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  .kpi small { color:var(--mute); display:block; }
+  .kpi b { font-size:22px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child, td.t, th.t { text-align:left; }
+  thead th { position:sticky; top:-12px; background:#fff; border-bottom:2px solid #b9c4bd; }
+  tbody tr.click { cursor:pointer; } tbody tr.click:hover { background:var(--soft); }
+  .mini { width:90px; } .mini .bar { margin:0; height:9px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  h3 { font-size:15px; margin:18px 0 6px; }
+  #legend { position:absolute; left:10px; bottom:30px; background:#fff; padding:8px 12px; border-radius:8px;
+            box-shadow:0 1px 6px rgba(0,0,0,.3); font-size:13px; line-height:1.5; }
+  #legend i { width:14px; height:14px; margin-right:7px; border:1px solid #555; display:inline-block; vertical-align:-2px; }
+  .maplibregl-popup-content { font-size:13.5px; max-height:260px; overflow:auto; }
+  .print-only { display:none; }
+  .sr { position:absolute; left:-9999px; }
+  @media (max-width:760px) {
+    #app { flex-direction:column-reverse; }
+    #panel { width:100%; height:54%; border-right:0; border-top:1px solid var(--line); }
+    #legend { bottom:8px; font-size:12px; padding:5px 8px; }
+  }
+  @media print {
+    #mapwrap, #tabs, .noprint { display:none !important; }
+    #app { display:block; height:auto; } #panel { width:100%; border:0; height:auto; }
+    #scroll { overflow:visible; padding:0; }
+    #tab-search { display:none !important; } #tab-report { display:block !important; }
+    .print-only { display:block; } body { font-size:12px; }
+    thead th { position:static; }
+  }
 </style>
 </head>
 <body>
-<div id="map"></div>
-<div id="title">แผนที่สถานะแปลงอ้อย (NDVI)</div>
-<div id="legend">
-  <b>สถานะ</b>
-  <div><i style="background:#e00000"></i>ตัดแล้ว / NDVI ต่ำ (1)</div>
-  <div><i style="background:#ffff00"></i>ระดับ 2</div>
-  <div><i style="background:#ffa500"></i>ระดับ 3</div>
-  <div><i style="background:#99ff00"></i>ยังไม่ตัด / NDVI สูง (4)</div>
+<div id="app">
+  <aside id="panel">
+    <div class="head">
+      <h1>แผนที่สถานะแปลงอ้อย</h1>
+      <div id="updated"></div>
+    </div>
+    <nav id="tabs" role="tablist">
+      <button data-tab="search" class="on" role="tab">ค้นหา</button>
+      <button data-tab="report" role="tab">รายงาน</button>
+    </nav>
+    <div id="scroll">
+      <section id="tab-search">
+        <div id="nodata" class="card" hidden>
+          ยังไม่พบไฟล์ข้อมูลแปลง (<code>plots.json</code>) จึงยังค้นหาและทำรายงานไม่ได้ แผนที่ยังใช้งานตามปกติ
+          เมื่อเพิ่มไฟล์นี้ในโฟลเดอร์เดียวกับ <code>index.html</code> ระบบค้นหาจะเปิดใช้เอง
+        </div>
+        <label class="sr" for="q">ค้นหา</label>
+        <div class="searchbox">
+          <input id="q" type="search" placeholder="พิมพ์ เช่น เขต 3 ยังไม่ตัด" autocomplete="off" />
+          <button id="clear" class="btn" type="button">ล้าง</button>
+        </div>
+        <p class="hint">ค้นได้จากชื่อชาวไร่ รหัสแปลง โควตา เขต และสถานะ พิมพ์รวมกันได้</p>
+        <div class="examples">
+          <button class="ex" type="button">เขต 1 ยังไม่ตัด</button>
+          <button class="ex" type="button">โควตา 1205</button>
+          <button class="ex" type="button">ตัดบางส่วน</button>
+        </div>
+        <div id="chips" aria-live="polite"></div>
+        <div class="filters">
+          <select id="zone" aria-label="เขต"><option value="">ทุกเขต</option></select>
+          <select id="status" aria-label="สถานะ">
+            <option value="">ทุกสถานะ</option>
+            <option value="cut">ตัดแล้ว</option>
+            <option value="part">ตัดบางส่วน</option>
+            <option value="unc">ยังไม่ตัด</option>
+          </select>
+        </div>
+        <div id="detail" class="card" hidden></div>
+        <div id="summary"></div>
+        <div id="list"></div>
+      </section>
+      <section id="tab-report" hidden>
+        <div class="print-only">
+          <h2 style="margin:0">รายงานสถานะแปลงอ้อย</h2>
+          <div id="printmeta"></div>
+        </div>
+        <div id="report"></div>
+      </section>
+    </div>
+  </aside>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="legend">
+      <b>สีบนแผนที่ (ภาพดาวเทียม NDVI)</b><br>
+      <i style="background:#e00000"></i>NDVI ต่ำ / ตัดแล้ว<br>
+      <i style="background:#ffff00"></i>ระดับ 2<br>
+      <i style="background:#ffa500"></i>ระดับ 3<br>
+      <i style="background:#99ff00"></i>NDVI สูง / ยังไม่ตัด
+    </div>
+  </div>
 </div>
 
 <script>
-// ===== ตั้งค่า (แก้ได้) =====
+(() => {
+// ===== ตั้งค่า =====
 const PMTILES_FILE = "cane.pmtiles";
+const DATA_FILE    = "plots.json";
 const LAYER_NAME   = "plots";
-// ระบบจะอ่านสีจาก field "gridcode" (1-4) หรือ "status" (ข้อความ) อัตโนมัติ
-// ถ้าไฟล์ของคุณใช้ชื่อ field อื่น ให้เพิ่มชื่อที่นี่:
-const EXTRA_FIELDS = ["class", "Status", "STATUS"];
-// ============================
+const MAX_HIGHLIGHT = 3000;   // ไฮไลต์บนแผนที่เมื่อพบไม่เกินจำนวนนี้
+const LIST_MAX = 60, TABLE_MAX = 300;
+// ==================
 
-const PMTILES_URL = new URL(PMTILES_FILE, location.href).href;
+const ST = {
+  cut:  { label: "ตัดแล้ว",     color: "#e00000" },
+  part: { label: "ตัดบางส่วน",  color: "#ffa500" },
+  unc:  { label: "ยังไม่ตัด",   color: "#99ff00" },
+  unk:  { label: "ไม่ระบุ",     color: "#cccccc" }
+};
+const GRID = { 1: "NDVI ต่ำ (ตัดแล้ว)", 2: "ระดับ 2", 3: "ระดับ 3", 4: "NDVI สูง (ยังไม่ตัด)" };
+const STOP = new Set(["ทั้งหมด","สรุป","ขอ","ดู","หา","ค้นหา","ของ","ใน","ที่","และ","หรือ","แสดง","ข้อมูล"]);
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const fmt = (n, d = 0) => Number(n || 0).toLocaleString("th-TH", { minimumFractionDigits: d, maximumFractionDigits: d });
+const norm = s => String(s ?? "").toLowerCase().replace(/\s+/g, "");
+const zoneKey = z => norm(z).replace(/^เขต/, "");
+const natural = (a, b) => String(a).localeCompare(String(b), "th", { numeric: true });
+
+const state = { plots: [], byId: new Map(), filtered: [], active: false, sel: null, parsed: null, meta: {} };
+let mapReady = false, fitTimer = null, popup = null;
+
+function normStatus(v) {
+  const t = norm(v);
+  if (["cut", "part", "unc"].includes(t)) return t;
+  if (t.includes("บางส่วน")) return "part";
+  if (t.includes("ยังไม่")) return "unc";
+  if (t.includes("ตัด")) return "cut";
+  return "unk";
+}
+
+// ---------- แผนที่ ----------
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
+const PMTILES_URL = new URL(PMTILES_FILE, location.href).href;
 const archive = new pmtiles.PMTiles(PMTILES_URL);
 protocol.add(archive);
 
-// ใช้ค่าจาก field แรกที่มีข้อมูล
-const getters = ["gridcode", "status", ...EXTRA_FIELDS].map(f => ["to-string", ["coalesce", ["get", f], ""]]);
-const valueExpr = getters.reduceRight((rest, g) => ["case", ["!=", g, ""], g, rest], "");
-
-const RED = "#e00000", YELLOW = "#ffff00", ORANGE = "#ffa500", GREEN = "#99ff00";
+const NONE = ["==", ["get", "pid"], "__none__"];
+const COLOR = ["match", ["to-string", ["get", "gridcode"]],
+  "1", "#e00000", "2", "#ffff00", "3", "#ffa500", "4", "#99ff00", "#cccccc"];
 
 const map = new maplibregl.Map({
-  container: "map",
-  center: [102.0, 14.5],
-  zoom: 9,
+  container: "map", center: [102.0, 14.5], zoom: 9,
   style: {
     version: 8,
     sources: {
-      imagery: {
-        type: "raster",
-        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-        tileSize: 256, maxzoom: 18, attribution: "Esri World Imagery"
-      },
+      imagery: { type: "raster", tileSize: 256, maxzoom: 18, attribution: "Esri World Imagery",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
       cane: { type: "vector", url: "pmtiles://" + PMTILES_URL }
     },
     layers: [
       { id: "imagery", type: "raster", source: "imagery" },
-      {
-        id: "plots-fill", type: "fill", source: "cane", "source-layer": LAYER_NAME,
-        paint: {
-          "fill-opacity": 0.85,
-          "fill-color": ["match", valueExpr,
-            "1", RED, "2", YELLOW, "3", ORANGE, "4", GREEN,
-            "ตัดเสร็จ", RED, "ตัดแล้ว", RED,
-            "ยังไม่ตัด", GREEN,
-            "ตัดบางส่วน", ORANGE, "เพิ่งตัด", ORANGE,
-            "#cccccc"]
-        }
-      },
-      {
-        id: "plots-line", type: "line", source: "cane", "source-layer": LAYER_NAME,
-        minzoom: 13, paint: { "line-color": "#000", "line-width": 0.6 }
-      }
+      { id: "plots-fill", type: "fill", source: "cane", "source-layer": LAYER_NAME,
+        paint: { "fill-color": COLOR, "fill-opacity": 0.85 } },
+      { id: "flt-fill", type: "fill", source: "cane", "source-layer": LAYER_NAME, filter: NONE,
+        layout: { visibility: "none" }, paint: { "fill-color": COLOR, "fill-opacity": 1 } },
+      { id: "plots-line", type: "line", source: "cane", "source-layer": LAYER_NAME, minzoom: 13,
+        paint: { "line-color": "#000", "line-width": 0.6 } },
+      { id: "flt-line", type: "line", source: "cane", "source-layer": LAYER_NAME, filter: NONE,
+        layout: { visibility: "none" }, paint: { "line-color": "#fff", "line-width": 1.4 } },
+      { id: "sel-casing", type: "line", source: "cane", "source-layer": LAYER_NAME, filter: NONE,
+        paint: { "line-color": "#000", "line-width": 6 } },
+      { id: "sel-line", type: "line", source: "cane", "source-layer": LAYER_NAME, filter: NONE,
+        paint: { "line-color": "#00e5ff", "line-width": 3 } }
     ]
   }
 });
-
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.addControl(new maplibregl.ScaleControl(), "bottom-right");
-
+map.on("load", () => { mapReady = true; syncMap(); });
 archive.getHeader().then(h => {
   map.fitBounds([[h.minLon, h.minLat], [h.maxLon, h.maxLat]], { padding: 30, animate: false });
-});
+}).catch(() => {});
 
-map.on("click", "plots-fill", (e) => {
-  const props = e.features[0].properties;
-  const html = Object.entries(props).map(([k, v]) => `<b>${k}</b>: ${v}`).join("<br>");
-  new maplibregl.Popup().setLngLat(e.lngLat).setHTML(html).addTo(map);
+function syncMap() {
+  if (!mapReady) return;
+  const n = state.filtered.length;
+  const ids = state.active && n > 0 && n <= MAX_HIGHLIGHT ? state.filtered.map(p => p.id) : null;
+  const f = ids ? ["in", ["get", "pid"], ["literal", ids]] : NONE;
+  for (const id of ["flt-fill", "flt-line"]) {
+    map.setFilter(id, f);
+    map.setLayoutProperty(id, "visibility", ids ? "visible" : "none");
+  }
+  map.setPaintProperty("plots-fill", "fill-opacity", ids ? 0.25 : 0.85);
+  const sf = state.sel ? ["==", ["get", "pid"], state.sel.id] : NONE;
+  map.setFilter("sel-casing", sf); map.setFilter("sel-line", sf);
+}
+
+function fitTo(list) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of list) {
+    if (!p.bbox) continue;
+    b[0] = Math.min(b[0], p.bbox[0]); b[1] = Math.min(b[1], p.bbox[1]);
+    b[2] = Math.max(b[2], p.bbox[2]); b[3] = Math.max(b[3], p.bbox[3]);
+  }
+  if (isFinite(b[0])) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 17 });
+}
+
+map.on("click", e => {
+  if (!map.getLayer("plots-fill")) return;
+  const fs = map.queryRenderedFeatures(e.point, { layers: ["plots-fill"] });
+  if (!fs.length) return;
+  const pr = fs[0].properties;
+  const rec = pr.pid != null ? state.byId.get(String(pr.pid)) : null;
+  if (popup) popup.remove();
+  let html;
+  if (rec) {
+    selectPlot(rec, { fit: false });
+    html = `<b>${esc(rec.farmer || "-")}</b><br>แปลง ${esc(rec.id)} · โควตา ${esc(rec.quota || "-")} · เขต ${esc(rec.zone || "-")}<br>
+      ${fmt(rec.area, 2)} ไร่ · <span class="pill ${rec.status}">${ST[rec.status].label}</span>`;
+  } else {
+    html = `<b>ผลภาพดาวเทียม</b><br>${esc(GRID[pr.gridcode] || "ไม่ระบุ")}` +
+      (state.plots.length ? "" : "<br><small>ยังไม่มีข้อมูลรายแปลง (plots.json)</small>");
+  }
+  popup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
 });
 map.on("mouseenter", "plots-fill", () => map.getCanvas().style.cursor = "pointer");
 map.on("mouseleave", "plots-fill", () => map.getCanvas().style.cursor = "");
+
+// ---------- ข้อมูล ----------
+fetch(DATA_FILE, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => {
+    const arr = Array.isArray(j) ? j : (j.plots || []);
+    state.meta = Array.isArray(j) ? {} : (j.meta || {});
+    state.plots = arr.map(p => {
+      const r = { ...p, id: String(p.id), farmer: p.farmer || "", quota: String(p.quota ?? ""), zone: String(p.zone ?? ""),
+        status: normStatus(p.status), area: +p.area || 0, cutPct: +p.cutPct || 0 };
+      r._i = norm(r.id); r._q = norm(r.quota); r._f = norm(r.farmer); r._z = zoneKey(r.zone);
+      r._all = r._i + "|" + r._q + "|" + r._f + "|" + norm(r.zone);
+      return r;
+    });
+    state.byId = new Map(state.plots.map(p => [p.id, p]));
+    const zones = [...new Set(state.plots.map(p => p.zone).filter(Boolean))].sort(natural);
+    $("#zone").insertAdjacentHTML("beforeend", zones.map(z => `<option value="${esc(z)}">${/^\d+$/.test(z) ? "เขต " : ""}${esc(z)}</option>`).join(""));
+    if (state.meta.updated) $("#updated").textContent = "ข้อมูล ณ " + state.meta.updated;
+    applyFilter(false);
+  })
+  .catch(() => { $("#nodata").hidden = false; renderAll(); });
+
+// ---------- ค้นหา ----------
+function parseQuery(raw) {
+  let t = " " + raw + " ";
+  const q = { words: [], labels: [], any: false };
+  const take = (re, fn) => { t = t.replace(re, (...m) => { fn(m); return " "; }); };
+  take(/ตัดบางส่วน|บางส่วน/g, () => { q.status = "part"; });
+  take(/ยังไม่ได้ตัด|ยังไม่ตัด|ยังไม่/g, () => { q.status = "unc"; });
+  take(/ตัดแล้ว|ตัดเสร็จ|ตัดหมด/g, () => { q.status = "cut"; });
+  take(/เขต\s*([^\s]+)/, m => { q.zone = zoneKey(m[1]); q.labels.push("เขต " + m[1]); });
+  take(/โควตา\s*([^\s]+)/, m => { q.quota = norm(m[1]); q.labels.push("โควตา " + m[1]); });
+  take(/แปลง\s*([^\s]+)/, m => { q.id = norm(m[1]); q.labels.push("แปลง " + m[1]); });
+  take(/(?:ชาวไร่|ชื่อ)\s*([^\s]+)/, m => { q.farmer = norm(m[1]); q.labels.push("ชาวไร่ " + m[1]); });
+  for (const w of t.split(/\s+/)) {
+    if (!w || STOP.has(w)) continue;
+    q.words.push(norm(w)); q.labels.push("“" + w + "”");
+  }
+  if (q.status) q.labels.unshift("สถานะ " + ST[q.status].label);
+  q.any = q.labels.length > 0;
+  return q;
+}
+
+function applyFilter(fit) {
+  const q = parseQuery($("#q").value);
+  state.parsed = q;
+  const zs = $("#zone").value, ss = $("#status").value;
+  state.active = !!(q.any || zs || ss);
+  state.filtered = state.plots.filter(p => {
+    if (zs && p.zone !== zs) return false;
+    if (ss && p.status !== ss) return false;
+    if (q.status && p.status !== q.status) return false;
+    if (q.zone && !(p._z === q.zone || (isNaN(q.zone) && p._z.includes(q.zone)))) return false;
+    if (q.quota && !p._q.startsWith(q.quota)) return false;
+    if (q.id && !p._i.includes(q.id)) return false;
+    if (q.farmer && !p._f.includes(q.farmer)) return false;
+    for (const w of q.words) if (!p._all.includes(w)) return false;
+    return true;
+  });
+  renderAll();
+  if (fit && state.active) {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => fitTo(state.filtered), 600);
+  }
+}
+
+// ---------- สรุป ----------
+function summarize(list) {
+  const s = { n: list.length, area: 0, by: { cut: 0, part: 0, unc: 0, unk: 0 }, cnt: { cut: 0, part: 0, unc: 0, unk: 0 },
+    zones: new Map(), farmers: new Set(), quotas: new Set() };
+  for (const p of list) {
+    s.area += p.area; s.by[p.status] += p.area; s.cnt[p.status]++;
+    if (p.farmer) s.farmers.add(norm(p.farmer));
+    if (p.quota) s.quotas.add(p.quota);
+    const k = p.zone || "-";
+    let z = s.zones.get(k);
+    if (!z) { z = { n: 0, area: 0, cut: 0, part: 0, unc: 0, unk: 0 }; s.zones.set(k, z); }
+    z.n++; z.area += p.area; z[p.status] += p.area;
+  }
+  return s;
+}
+const pct = (a, t) => t > 0 ? (a / t) * 100 : 0;
+function bar(o) {
+  const t = o.cut + o.part + o.unc + o.unk;
+  if (t <= 0) return `<div class="bar"></div>`;
+  return `<div class="bar" role="img" aria-label="สัดส่วนสถานะ">` +
+    ["cut", "part", "unc", "unk"].filter(k => o[k] > 0)
+      .map(k => `<span style="width:${pct(o[k], t)}%;background:${ST[k].color}" title="${ST[k].label}"></span>`).join("") + `</div>`;
+}
+function statusRows(s) {
+  return ["cut", "part", "unc"].map(k =>
+    `<div class="legend-row"><span><span class="dot" style="background:${ST[k].color}"></span>${ST[k].label}</span>
+     <span>${fmt(s.cnt[k])} แปลง · ${fmt(s.by[k], 0)} ไร่ · <b>${fmt(pct(s.by[k], s.area), 1)}%</b></span></div>`).join("");
+}
+function sentence(s) {
+  if (!s.n) return "ไม่พบแปลงที่ตรงกับคำค้น ลองพิมพ์ชื่อชาวไร่ รหัสแปลง หรือเลขโควตา";
+  return `พบ ${fmt(s.n)} แปลง จากชาวไร่ ${fmt(s.farmers.size)} ราย ${fmt(s.quotas.size)} โควตา พื้นที่รวม ${fmt(s.area, 0)} ไร่ ` +
+    `โดยตัดแล้ว ${fmt(pct(s.by.cut, s.area), 1)}% ตัดบางส่วน ${fmt(pct(s.by.part, s.area), 1)}% ยังไม่ตัด ${fmt(pct(s.by.unc, s.area), 1)}%`;
+}
+
+// ---------- แสดงผล ----------
+function renderAll() {
+  const hasData = state.plots.length > 0;
+  $("#chips").innerHTML = state.parsed ? state.parsed.labels.map(l => `<span class="chip">${esc(l)}</span>`).join("") : "";
+  if (hasData) { renderSummary(); renderList(); renderReport(); } else { $("#summary").innerHTML = ""; $("#list").innerHTML = ""; $("#report").innerHTML = "<p class='note'>ยังไม่มีข้อมูลแปลง (plots.json)</p>"; }
+  syncMap();
+}
+
+function renderSummary() {
+  const s = summarize(state.filtered);
+  const hl = state.active && s.n > MAX_HIGHLIGHT ? `<p class="note">พบมากกว่า ${fmt(MAX_HIGHLIGHT)} แปลง จึงไม่ไฮไลต์บนแผนที่ ลองระบุเงื่อนไขเพิ่ม</p>` : "";
+  $("#summary").innerHTML = `<div class="card"><h2>${state.active ? "สรุปตามเงื่อนไขที่ค้นหา" : "สรุปทั้งหมด"}</h2>
+    <div class="big"><b>${fmt(s.n)}</b> แปลง · <b>${fmt(s.area, 0)}</b> ไร่</div>
+    ${bar(s.by)}${statusRows(s)}<p class="sentence">${sentence(s)}</p>${hl}</div>`;
+}
+
+function rowHtml(p) {
+  return `<button class="row" type="button" data-id="${esc(p.id)}">
+    <span class="l"><b>${esc(p.farmer || "(ไม่มีชื่อ)")}</b><small>แปลง ${esc(p.id)} · โควตา ${esc(p.quota || "-")} · เขต ${esc(p.zone || "-")}</small></span>
+    <span class="r"><span class="pill ${p.status}">${ST[p.status].label}</span><small>${fmt(p.area, 2)} ไร่</small></span></button>`;
+}
+function renderList() {
+  const L = state.filtered;
+  if (!state.active || !L.length) { $("#list").innerHTML = ""; return; }
+  $("#list").innerHTML = `<h3>รายการแปลง</h3>` + L.slice(0, LIST_MAX).map(rowHtml).join("") +
+    (L.length > LIST_MAX ? `<p class="note">แสดง ${LIST_MAX} จาก ${fmt(L.length)} รายการ ดูทั้งหมดและดาวน์โหลดได้ที่แท็บรายงาน</p>` : "");
+}
+
+function renderDetail() {
+  const p = state.sel, d = $("#detail");
+  if (!p) { d.hidden = true; d.innerHTML = ""; return; }
+  d.hidden = false;
+  d.innerHTML = `<button class="close" type="button" aria-label="ปิด" id="closeDetail">×</button>
+    <h2>ข้อมูลแปลง ${esc(p.id)}</h2>
+    <dl><dt>ชาวไร่</dt><dd>${esc(p.farmer || "-")}</dd><dt>โควตา</dt><dd>${esc(p.quota || "-")}</dd>
+    <dt>เขต</dt><dd>${esc(p.zone || "-")}</dd><dt>พื้นที่</dt><dd>${fmt(p.area, 2)} ไร่</dd>
+    <dt>สถานะ</dt><dd><span class="pill ${p.status}">${ST[p.status].label}</span></dd>
+    <dt>พื้นที่ตัดแล้ว</dt><dd>ประมาณ ${fmt(p.cutPct, 1)}%</dd></dl>`;
+}
+function selectPlot(p, opt = {}) {
+  state.sel = p; renderDetail(); syncMap();
+  if (opt.fit !== false && p.bbox) fitTo([p]);
+  showTab("search");
+  $("#scroll").scrollTop = 0;
+}
+
+function renderReport() {
+  const L = state.filtered, s = summarize(L);
+  const zones = [...s.zones.entries()].sort((a, b) => natural(a[0], b[0]));
+  const scope = state.active ? "ตามเงื่อนไขที่ค้นหา: " + (state.parsed.labels.concat($("#zone").value ? ["เขต " + $("#zone").value] : [], $("#status").value ? ["สถานะ " + ST[$("#status").value].label] : []).join(", ") || "-") : "ข้อมูลทั้งหมด";
+  $("#printmeta").textContent = scope + " · พิมพ์เมื่อ " + new Date().toLocaleDateString("th-TH", { dateStyle: "long" }) +
+    (state.meta.updated ? " · ข้อมูล ณ " + state.meta.updated : "");
+  $("#report").innerHTML = `
+    <p class="note noprint">${esc(scope)}</p>
+    <div class="kpis">
+      <div class="kpi"><small>จำนวนแปลง</small><b>${fmt(s.n)}</b></div>
+      <div class="kpi"><small>พื้นที่รวม (ไร่)</small><b>${fmt(s.area, 0)}</b></div>
+      <div class="kpi"><small>ตัดแล้ว</small><b>${fmt(pct(s.by.cut, s.area), 1)}%</b></div>
+      <div class="kpi"><small>ยังไม่ตัด</small><b>${fmt(pct(s.by.unc, s.area), 1)}%</b></div>
+    </div>
+    ${bar(s.by)}${statusRows(s)}
+    <div class="actions noprint">
+      <button class="btn primary" type="button" id="dlcsv">ดาวน์โหลด CSV (เปิดใน Excel)</button>
+      <button class="btn" type="button" id="doprint">พิมพ์ / บันทึก PDF</button>
+    </div>
+    <h3>สรุปรายเขต</h3>
+    <table><thead><tr><th class="t">เขต</th><th>แปลง</th><th>ไร่</th><th>ตัดแล้ว %</th><th class="mini">สัดส่วน</th></tr></thead><tbody>
+    ${zones.map(([k, z]) => `<tr><td class="t">${esc(k)}</td><td>${fmt(z.n)}</td><td>${fmt(z.area, 0)}</td><td>${fmt(pct(z.cut, z.area), 1)}</td>
+      <td class="mini">${bar(z)}</td></tr>`).join("") || `<tr><td class="t" colspan="5">ไม่มีข้อมูล</td></tr>`}
+    </tbody></table>
+    <h3>รายแปลง</h3>
+    <table><thead><tr><th class="t">แปลง</th><th class="t">ชาวไร่</th><th>โควตา</th><th>เขต</th><th>ไร่</th><th class="t">สถานะ</th></tr></thead><tbody>
+    ${L.slice(0, TABLE_MAX).map(p => `<tr class="click" data-id="${esc(p.id)}"><td class="t">${esc(p.id)}</td><td class="t">${esc(p.farmer)}</td>
+      <td>${esc(p.quota)}</td><td>${esc(p.zone)}</td><td>${fmt(p.area, 2)}</td><td class="t"><span class="pill ${p.status}">${ST[p.status].label}</span></td></tr>`).join("")}
+    </tbody></table>
+    ${L.length > TABLE_MAX ? `<p class="note">แสดง ${TABLE_MAX} จาก ${fmt(L.length)} แปลง ดาวน์โหลด CSV เพื่อดูทั้งหมด</p>` : ""}`;
+}
+
+function downloadCsv() {
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [["รหัสแปลง", "ชื่อชาวไร่", "โควตา", "เขต", "พื้นที่ (ไร่)", "สถานะ", "ร้อยละพื้นที่ตัดแล้ว"].map(q).join(",")];
+  for (const p of state.filtered) rows.push([p.id, p.farmer, p.quota, p.zone, p.area, ST[p.status].label, p.cutPct].map(q).join(","));
+  const blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "รายงานสถานะแปลงอ้อย.csv";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- แท็บและเหตุการณ์ ----------
+function showTab(name) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  $("#tab-search").hidden = name !== "search"; $("#tab-report").hidden = name !== "report";
+}
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+let t0;
+$("#q").addEventListener("input", () => { clearTimeout(t0); t0 = setTimeout(() => applyFilter(true), 200); });
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(t0); applyFilter(true); } });
+$("#zone").addEventListener("change", () => applyFilter(true));
+$("#status").addEventListener("change", () => applyFilter(true));
+$("#clear").addEventListener("click", () => {
+  $("#q").value = ""; $("#zone").value = ""; $("#status").value = "";
+  state.sel = null; renderDetail(); applyFilter(false);
+});
+document.querySelectorAll(".ex").forEach(b => b.addEventListener("click", () => { $("#q").value = b.textContent; applyFilter(true); }));
+document.addEventListener("click", e => {
+  const row = e.target.closest("[data-id]");
+  if (row && state.byId.has(row.dataset.id)) { selectPlot(state.byId.get(row.dataset.id)); return; }
+  if (e.target.id === "closeDetail") { state.sel = null; renderDetail(); syncMap(); }
+  if (e.target.id === "dlcsv") downloadCsv();
+  if (e.target.id === "doprint") window.print();
+});
+renderAll();
+})();
 </script>
 </body>
 </html>
