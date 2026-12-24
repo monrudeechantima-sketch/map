@@ -330,6 +330,17 @@ map.on("mouseleave", "plots-fill", () => map.getCanvas().style.cursor = "");
 let liveSig = null, liveOn = false, fsPrev = new Map(), liveVer = null, bboxMap = null;
 const nowTxt = () => new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
+function jsonp(url, ms) {   // อ่านข้อมูลผ่านแท็ก script (ไม่ติดข้อจำกัด CORS ของเบราว์เซอร์)
+  return new Promise((ok, fail) => {
+    const cb = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6), s = document.createElement("script");
+    const done = () => { clearTimeout(timer); delete window[cb]; s.remove(); };
+    const timer = setTimeout(() => { done(); fail(new Error("ไม่ได้รับข้อมูลจาก Apps Script ภายในเวลาที่กำหนด — Code.gs อาจเป็นเวอร์ชันเก่า / ยังไม่ได้ Deploy เป็น New version / Who has access ไม่ใช่ Anyone")); }, ms || 15000);
+    window[cb] = d => { done(); ok(d); };
+    s.onerror = () => { done(); fail(new Error("เปิดลิงก์ Apps Script ไม่ได้ — ตรวจลิงก์ใน API_URL และสิทธิ์ Anyone")); };
+    s.src = url + (url.includes("?") ? "&" : "?") + "callback=" + cb;
+    document.head.appendChild(s);
+  });
+}
 async function fetchJson(url) {
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status);
@@ -345,7 +356,7 @@ async function loadBbox() {   // ขอบเขตแปลง (ใช้ซู
 }
 async function liveChanged() {   // ถามเวอร์ชันแบบเบา ๆ ก่อน ไม่ต้องโหลดข้อมูลทั้งหมดทุกรอบ
   try {
-    const j = await fetchJson(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=ver&t=" + Date.now());
+    const j = await jsonp(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=ver&t=" + Date.now(), 15000);
     if (!j || j.ver == null) return true;
     const changed = j.ver !== liveVer; liveVer = j.ver; return changed;
   } catch (e) { return true; }
@@ -353,7 +364,7 @@ async function liveChanged() {   // ถามเวอร์ชันแบบ�
 async function getPlotsJson() {
   if (LIVE_API_URL) {
     try {
-      const j = await fetchJson(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=plots&t=" + Date.now());
+      const j = await jsonp(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=plots&t=" + Date.now(), 30000);
       if (j && !j.error && (Array.isArray(j) || j.plots)) { liveOn = true; await loadBbox(); return j; }
     } catch (e) { /* ใช้ไฟล์สำรอง */ }
   }

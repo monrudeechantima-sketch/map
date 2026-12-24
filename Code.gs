@@ -22,9 +22,9 @@ const PLOT_SHEET = 'plots';          // แท็บรายแปลง (ใ�
 
 function doGet(e) {
   const api = e && e.parameter && e.parameter.api;
-  if (api === 'ver')   return json_({ ver: getVersion_() });
-  if (api === 'plots') return json_(getPlots_());
-  if (api === 'report') return json_(getSheetData());
+  if (api === 'ver')   return json_({ ver: getVersion_() }, e);
+  if (api === 'plots') return json_(getPlots_(), e);
+  if (api === 'report') return json_(getSheetData(), e);
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Dashboard NDVI ปี 69/70')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -58,7 +58,13 @@ function getSheetData() {
 
 
 // ---------- API สำหรับแผนที่ (เรียลไทม์) ----------
-function json_(obj) {
+function json_(obj, e) {
+  // รองรับ JSONP (พารามิเตอร์ callback) เพื่อให้เว็บบน GitHub อ่านได้โดยไม่ติด CORS
+  const cb = e && e.parameter && e.parameter.callback;
+  if (cb && /^[\w$.]+$/.test(cb)) {
+    return ContentService.createTextOutput(cb + '(' + JSON.stringify(obj) + ')')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
