@@ -22,6 +22,14 @@
   #map { position:absolute; inset:0; }
   .head { padding:12px 16px 6px; }
   .head h1 { font-size:18px; margin:0; }
+  .headrow { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #dash { position:fixed; inset:0; z-index:10; background:#fff; display:flex; flex-direction:column; }
+  #dash[hidden] { display:none; }
+  .dashbar { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 14px;
+             background:#0b6b32; color:#fff; }
+  .dashbar a { color:#fff; margin-right:12px; }
+  .dashbar .btn { padding:5px 14px; color:#066a30; }
+  #dashFrame { flex:1; width:100%; border:0; }
   #updated { color:var(--mute); font-size:13px; }
   #tabs { display:flex; gap:4px; padding:0 12px; border-bottom:1px solid var(--line); }
   #tabs button { background:none; border:0; padding:8px 14px; cursor:pointer; color:var(--mute);
@@ -79,11 +87,14 @@
   .mini { width:90px; } .mini .bar { margin:0; height:9px; }
   .actions { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
   h3 { font-size:15px; margin:18px 0 6px; }
+  #updated { transition:background 1.2s; }
+  .liveflash { background:#d6f5df; transition:background .2s; }
   #legend { position:absolute; left:10px; bottom:30px; background:#fff; padding:8px 12px; border-radius:8px;
             box-shadow:0 1px 6px rgba(0,0,0,.3); font-size:13px; line-height:1.5; }
   #legend i { width:14px; height:14px; margin-right:7px; border:1px solid #555; display:inline-block; vertical-align:-2px; }
   .maplibregl-popup-content { font-size:13.5px; max-height:260px; overflow:auto; }
   .print-only { display:none; }
+  @media print { #dash { display:none !important; } }
   .sr { position:absolute; left:-9999px; }
   @media (max-width:760px) {
     #app { flex-direction:column-reverse; }
@@ -104,7 +115,10 @@
 <div id="app">
   <aside id="panel">
     <div class="head">
-      <h1>แผนที่สถานะแปลงอ้อย</h1>
+      <div class="headrow">
+        <h1>แผนที่สถานะแปลงอ้อย</h1>
+        <button id="openDash" class="btn" type="button" hidden>แดชบอร์ดสรุป</button>
+      </div>
       <div id="updated"></div>
     </div>
     <nav id="tabs" role="tablist">
@@ -163,14 +177,30 @@
   </div>
 </div>
 
+<div id="dash" hidden role="dialog" aria-label="แดชบอร์ดสรุป">
+  <div class="dashbar">
+    <b>แดชบอร์ด NDVI เทียบอ้อยตัดเสร็จ</b>
+    <span><a id="dashNew" target="_blank" rel="noopener">เปิดในแท็บใหม่</a><button id="closeDash" class="btn" type="button">ปิด (Esc)</button></span>
+  </div>
+  <iframe id="dashFrame" title="แดชบอร์ดสรุป"></iframe>
+</div>
+
 <script>
 (() => {
 // ===== ตั้งค่า =====
-const PMTILES_FILE = "cane.pmtiles";
-const DATA_FILE    = "plots.json";
+// ใช้ลิงก์เต็มของ GitHub Pages เพื่อให้หน้านี้ทำงานได้ทั้งบน GitHub และเมื่อฝังใน Apps Script
+const BASE_URL     = "https://monrudeechantima-sketch.github.io/map/";
+const PMTILES_FILE = BASE_URL + "cane.pmtiles";
+const DATA_FILE    = BASE_URL + "plots.json";   // ข้อมูลสำรอง (ใช้เมื่อดึงจาก Google Sheet ไม่ได้)
+// ข้อมูลสดจาก Google Sheet ผ่าน Apps Script (ลิงก์ /exec ของเว็บแอปเดียวกับแดชบอร์ด) ปล่อยว่างถ้าไม่ใช้
+const LIVE_API_URL = "https://script.google.com/macros/s/AKfycbyI9RevQ-ZWehAQL5p7VZLJcgnUIUWw_tbsf10uRCIYHKKBIC41MEXMBTSVEBaucUh6/exec";
+const REFRESH_SEC  = 30;             // ตรวจข้อมูลใหม่ทุกกี่วินาที
+const COLOR_BY_LIVE_STATUS = true;   // true = ระบายสีแปลงตามสถานะในชีต (ตัดแล้ว/ตัดบางส่วน/ยังไม่ตัด)
 const LAYER_NAME   = "plots";
 const MAX_HIGHLIGHT = 3000;   // ไฮไลต์บนแผนที่เมื่อพบไม่เกินจำนวนนี้
 const LIST_MAX = 60, TABLE_MAX = 300;
+// แดชบอร์ดสรุป (Google Apps Script) ปล่อยว่างถ้าไม่ต้องการปุ่มนี้
+const DASHBOARD_URL = "dashboard.html";
 // ==================
 
 const ST = {
@@ -209,8 +239,14 @@ const archive = new pmtiles.PMTiles(PMTILES_URL);
 protocol.add(archive);
 
 const NONE = ["==", ["get", "pid"], "__none__"];
-const COLOR = ["match", ["to-string", ["get", "gridcode"]],
+const GRID_COLOR = ["match", ["to-string", ["get", "gridcode"]],
   "1", "#e00000", "2", "#ffff00", "3", "#ffa500", "4", "#99ff00", "#cccccc"];
+// ถ้าแปลงมีสถานะสดจากชีต (feature-state "st") ใช้สีตามสถานะ ไม่งั้นใช้สีจากภาพดาวเทียม
+const COLOR = ["case",
+  ["==", ["feature-state", "st"], "cut"],  "#e00000",
+  ["==", ["feature-state", "st"], "part"], "#ffa500",
+  ["==", ["feature-state", "st"], "unc"],  "#99ff00",
+  GRID_COLOR];
 
 const map = new maplibregl.Map({
   container: "map", center: [102.0, 14.5], zoom: 9,
@@ -219,7 +255,7 @@ const map = new maplibregl.Map({
     sources: {
       imagery: { type: "raster", tileSize: 256, maxzoom: 18, attribution: "Esri World Imagery",
         tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
-      cane: { type: "vector", url: "pmtiles://" + PMTILES_URL }
+      cane: { type: "vector", url: "pmtiles://" + PMTILES_URL, promoteId: { [LAYER_NAME]: "pid" } }
     },
     layers: [
       { id: "imagery", type: "raster", source: "imagery" },
@@ -291,24 +327,100 @@ map.on("mouseenter", "plots-fill", () => map.getCanvas().style.cursor = "pointer
 map.on("mouseleave", "plots-fill", () => map.getCanvas().style.cursor = "");
 
 // ---------- ข้อมูล ----------
-fetch(DATA_FILE, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(j => {
-    const arr = Array.isArray(j) ? j : (j.plots || []);
-    state.meta = Array.isArray(j) ? {} : (j.meta || {});
-    state.plots = arr.map(p => {
-      const r = { ...p, id: String(p.id), farmer: p.farmer || "", quota: String(p.quota ?? ""), zone: String(p.zone ?? ""),
-        status: normStatus(p.status), area: +p.area || 0, cutPct: +p.cutPct || 0 };
-      r._i = norm(r.id); r._q = norm(r.quota); r._f = norm(r.farmer); r._z = zoneKey(r.zone);
-      r._all = r._i + "|" + r._q + "|" + r._f + "|" + norm(r.zone);
-      return r;
-    });
-    state.byId = new Map(state.plots.map(p => [p.id, p]));
-    const zones = [...new Set(state.plots.map(p => p.zone).filter(Boolean))].sort(natural);
-    $("#zone").insertAdjacentHTML("beforeend", zones.map(z => `<option value="${esc(z)}">${/^\d+$/.test(z) ? "เขต " : ""}${esc(z)}</option>`).join(""));
-    if (state.meta.updated) $("#updated").textContent = "ข้อมูล ณ " + state.meta.updated;
-    applyFilter(false);
-  })
-  .catch(() => { $("#nodata").hidden = false; renderAll(); });
+let liveSig = null, liveOn = false, fsPrev = new Map(), liveVer = null, bboxMap = null;
+const nowTxt = () => new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+async function fetchJson(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function loadBbox() {   // ขอบเขตแปลง (ใช้ซูม) อ่านครั้งเดียวจาก plots.json
+  if (bboxMap) return;
+  bboxMap = new Map();
+  try {
+    const j = await fetchJson(DATA_FILE + "?t=" + Date.now());
+    for (const p of (Array.isArray(j) ? j : j.plots || [])) if (p.bbox) bboxMap.set(String(p.id), p.bbox);
+  } catch (e) {}
+}
+async function liveChanged() {   // ถามเวอร์ชันแบบเบา ๆ ก่อน ไม่ต้องโหลดข้อมูลทั้งหมดทุกรอบ
+  try {
+    const j = await fetchJson(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=ver&t=" + Date.now());
+    if (!j || j.ver == null) return true;
+    const changed = j.ver !== liveVer; liveVer = j.ver; return changed;
+  } catch (e) { return true; }
+}
+async function getPlotsJson() {
+  if (LIVE_API_URL) {
+    try {
+      const j = await fetchJson(LIVE_API_URL + (LIVE_API_URL.includes("?") ? "&" : "?") + "api=plots&t=" + Date.now());
+      if (j && !j.error && (Array.isArray(j) || j.plots)) { liveOn = true; await loadBbox(); return j; }
+    } catch (e) { /* ใช้ไฟล์สำรอง */ }
+  }
+  liveOn = false;
+  return fetchJson(DATA_FILE + "?t=" + Date.now());
+}
+
+const LEGEND_HTML = $("#legend").innerHTML;
+function setLiveColors() {
+  if (!mapReady || !COLOR_BY_LIVE_STATUS) return;
+  const next = new Map();
+  if (liveOn) for (const p of state.plots) if (p.status !== "unk") next.set(p.id, p.status);
+  for (const [id, st] of next) {
+    if (fsPrev.get(id) !== st) map.setFeatureState({ source: "cane", sourceLayer: LAYER_NAME, id }, { st });
+  }
+  for (const id of fsPrev.keys()) if (!next.has(id)) map.removeFeatureState({ source: "cane", sourceLayer: LAYER_NAME, id }, "st");
+  fsPrev = next;
+  $("#legend").innerHTML = liveOn
+    ? `<b>สถานะแปลง (ข้อมูลสดจากชีต)</b><br><i style="background:#e00000"></i>ตัดแล้ว<br><i style="background:#ffa500"></i>ตัดบางส่วน<br><i style="background:#99ff00"></i>ยังไม่ตัด`
+    : LEGEND_HTML;
+}
+function stamp() {
+  $("#updated").textContent = liveOn
+    ? "● ข้อมูลสด " + (state.meta.updated ? "ณ " + state.meta.updated + " · " : "") + "ตรวจล่าสุด " + nowTxt()
+    : (state.meta.updated ? "ข้อมูล ณ " + state.meta.updated : "");
+}
+
+function ingest(j) {
+  const arr = Array.isArray(j) ? j : (j.plots || []);
+  state.meta = Array.isArray(j) ? {} : (j.meta || {});
+  state.plots = arr.map(p => {
+    if (!p.bbox && bboxMap && bboxMap.has(String(p.id))) p = { ...p, bbox: bboxMap.get(String(p.id)) };
+    const r = { ...p, id: String(p.id), farmer: p.farmer || "", quota: String(p.quota ?? ""), zone: String(p.zone ?? ""),
+      status: normStatus(p.status), area: +p.area || 0, cutPct: +p.cutPct || 0 };
+    r._i = norm(r.id); r._q = norm(r.quota); r._f = norm(r.farmer); r._z = zoneKey(r.zone);
+    r._all = r._i + "|" + r._q + "|" + r._f + "|" + norm(r.zone);
+    return r;
+  });
+  state.byId = new Map(state.plots.map(p => [p.id, p]));
+  const zones = [...new Set(state.plots.map(p => p.zone).filter(Boolean))].sort(natural);
+  const zsel = $("#zone"), keep = zsel.value;
+  zsel.innerHTML = `<option value="">ทุกเขต</option>` + zones.map(z => `<option value="${esc(z)}">${/^\d+$/.test(z) ? "เขต " : ""}${esc(z)}</option>`).join("");
+  if (zones.includes(keep)) zsel.value = keep;
+  if (state.sel) { state.sel = state.byId.get(state.sel.id) || null; renderDetail(); }   // อัปเดตแปลงที่เปิดดูอยู่
+  $("#nodata").hidden = true;
+  stamp();
+  applyFilter(false);
+  setLiveColors();
+}
+
+async function loadData(first) {
+  try {
+    if (!first && liveOn && !(await liveChanged())) { stamp(); return; }
+    const j = await getPlotsJson();
+    const sig = JSON.stringify(Array.isArray(j) ? j : j.plots);
+    if (!first && sig === liveSig) { stamp(); return; }   // ไม่มีการเปลี่ยนแปลง
+    liveSig = sig;
+    ingest(j);
+    if (!first && liveOn) { const u = $("#updated"); u.classList.add("liveflash"); setTimeout(() => u.classList.remove("liveflash"), 1500); }
+  } catch (e) {
+    if (first) { $("#nodata").hidden = false; renderAll(); }
+  }
+}
+map.on("load", () => setLiveColors());
+loadData(true);
+setInterval(() => { if (!document.hidden) loadData(false); }, REFRESH_SEC * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadData(false); });
 
 // ---------- ค้นหา ----------
 function parseQuery(raw) {
@@ -500,6 +612,17 @@ document.addEventListener("click", e => {
   if (e.target.id === "dlcsv") downloadCsv();
   if (e.target.id === "doprint") window.print();
 });
+if (DASHBOARD_URL) {
+  const dash = $("#dash"), frame = $("#dashFrame");
+  $("#openDash").hidden = false;
+  $("#dashNew").href = DASHBOARD_URL;
+  $("#openDash").addEventListener("click", () => {
+    if (!frame.getAttribute("src")) frame.setAttribute("src", DASHBOARD_URL);
+    dash.hidden = false;
+  });
+  $("#closeDash").addEventListener("click", () => { dash.hidden = true; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") dash.hidden = true; });
+}
 renderAll();
 })();
 </script>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายงาน NDVI เทียบอ้อยตัดเสร็จ ปี 69/70</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --green:#0a7d3b; --green-d:#066a30; --orange:#ffb040; --blue:#2457c5; --lgreen:#4fbf7a; --grey:#cfd8dc;
+  --ink:#1f2933; --mut:#6b7680; --line:#e3e8ec; --bg:#f3f5f6; --card:#fff; --red:#d9480f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+.topbar{height:6px;background:var(--green)}
+.wrap{max-width:1600px;margin:0 auto;padding:10px 20px 24px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.head h1{font-size:18px;margin:0;font-weight:700;color:var(--green-d)}
+.head .sub{color:var(--mut);font-size:12.5px}
+.head .sp{flex:1}
+.back{font-size:13px;color:var(--green-d);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px}
+.tabs{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.tab{border:0;background:#e6ebee;padding:7px 16px;border-radius:6px 6px 0 0;font:inherit;font-weight:600;color:#44505a;cursor:pointer}
+.tab.on{background:#fff;color:var(--green-d);box-shadow:0 -2px 0 var(--green) inset}
+.btn{border:1px solid #cfd6db;background:#fff;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f1f5f3}
+.tabs .btn{margin-left:auto}
+.kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:6px;padding:9px 12px;min-width:0}
+.kpi .l{font-size:11.5px;color:var(--mut)}
+.kpi .v{font-size:24px;font-weight:700;line-height:1.25;margin:2px 0}
+.kpi .s{font-size:11px;color:var(--mut)}
+.kpi.o{border-left-color:var(--orange)} .kpi.b{border-left-color:var(--blue)} .kpi.g{border-left-color:var(--green)}
+.kpi .v.pos{color:var(--green)} .kpi .v.neg{color:var(--red)}
+.charts{display:grid;grid-template-columns:1fr 1.25fr 1.25fr;gap:12px;margin-bottom:14px}
+.cc{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+.cc h3{margin:0 0 6px;font-size:13px}
+.cbox{position:relative;height:250px}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:460px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #edf0f2}
+th{position:sticky;top:0;background:#eef3ef;font-weight:600;cursor:pointer;user-select:none;z-index:2}
+th:first-child,td:first-child{text-align:left}
+td.tl,th.tl{text-align:left}
+tbody tr:hover{background:#f7faf8}
+tfoot td{position:sticky;bottom:0;background:#eef3ef;font-weight:700;border-top:2px solid #cfd8dc;z-index:2}
+.pct{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end}
+.pct i{display:inline-block;width:70px;height:5px;background:#e6ebee;border-radius:3px;overflow:hidden}
+.pct i b{display:block;height:100%;background:var(--green)}
+.pos{color:var(--green);font-weight:600} .neg{color:var(--red);font-weight:600}
+.note{color:var(--mut);font-size:11.5px;margin-top:8px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools select,.tools input{font:inherit;padding:6px 10px;border:1px solid #cfd6db;border-radius:6px;background:#fff}
+.tools input{min-width:220px}
+.msg{background:#fff8e6;border:1px solid #f1d48a;border-radius:8px;padding:14px 16px;margin:20px 0;line-height:1.6}
+.hide{display:none!important}
+.farm-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}
+@media (max-width:1100px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .charts{grid-template-columns:1fr}
+  .wrap{padding:8px 10px 20px}
+}
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+<div class="wrap">
+  <div class="head">
+    <h1>รายงาน NDVI เทียบอ้อยตัดเสร็จ ปี 69/70</h1>
+    <span class="sub" id="stamp"></span>
+    <span class="sp"></span>
+    <a class="back hide" id="back" href="./">← กลับไปแผนที่</a>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-t="sum">สรุปภาพรวม</button>
+    <button class="tab" data-t="farm" id="tabFarm">รายนักเกษตร</button>
+    <button class="btn" id="refresh">รีเฟรชข้อมูล</button>
+  </div>
+
+  <div id="msg" class="msg hide"></div>
+
+  <section id="sum">
+    <div class="kpis" id="kpis"></div>
+    <div class="charts">
+      <div class="cc"><h3>สัดส่วนพื้นที่ (ไร่) : ตัดเสร็จ / ยังไม่ตัด</h3><div class="cbox"><canvas id="c1"></canvas></div></div>
+      <div class="cc"><h3>พื้นที่ตัดเสร็จรายเขต (ไร่) : NDVI เทียบ ไร่ STD เข้าหีบ</h3><div class="cbox"><canvas id="c2"></canvas></div></div>
+      <div class="cc"><h3>ปริมาณอ้อยรายเขต (ตัน) : เข้าหีบ เทียบ NDVI ประเมิน</h3><div class="cbox"><canvas id="c3"></canvas></div></div>
+    </div>
+    <div class="tbl"><table id="zt"></table></div>
+    <div class="note">ส่วนต่าง (Diff) = เข้าหีบ − NDVI ประเมิน &nbsp;|&nbsp; NDVI ประเมิน = ตัดเสร็จ (ไร่) × ตัน/ไร่ &nbsp;|&nbsp; ตัน/ไร่ = ประเมิน ÷ ไร่ทั้งหมด &nbsp;|&nbsp; % ตัดเสร็จ = ไร่ตัดเสร็จ ÷ ไร่ทั้งหมด</div>
+  </section>
+
+  <section id="farm" class="hide">
+    <div class="kpis" id="fkpis" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
+    <div class="tools">
+      <select id="fzone"></select>
+      <input id="fq" type="search" placeholder="ค้นหารหัส / ชื่อนักเกษตร">
+      <select id="fmetric">
+        <option value="cutA">กราฟ: ตัดเสร็จ (ไร่)</option>
+        <option value="uncA">กราฟ: ยังไม่ตัด (ไร่)</option>
+        <option value="area">กราฟ: ไร่ทั้งหมด</option>
+      </select>
+      <span class="note" id="fcount" style="margin:0"></span>
+    </div>
+    <div class="farm-grid">
+      <div class="cc"><h3 id="fctitle">15 อันดับแรก</h3><div class="cbox" style="height:380px"><canvas id="fc"></canvas></div></div>
+    </div>
+    <div class="tbl"><table id="ft"></table></div>
+    <div class="note" id="fnote"></div>
+  </section>
+</div>
+
+<script>
+/* ===== ตั้งค่า ===== */
+// ข้อมูลสดจาก Google Sheet ผ่าน Apps Script (ลิงก์ /exec) ปล่อยว่างถ้าจะใช้ไฟล์ CSV อย่างเดียว
+const API_URL = "https://script.google.com/macros/s/AKfycbyI9RevQ-ZWehAQL5p7VZLJcgnUIUWw_tbsf10uRCIYHKKBIC41MEXMBTSVEBaucUh6/exec";
+const REFRESH_SEC = 60;               // รีเฟรชอัตโนมัติทุกกี่วินาที
+const REPORT_FILE  = "report.csv";    // ไฟล์สำรอง (ใช้เมื่อดึงจากชีตไม่ได้)
+const FARMERS_FILE = "farmers.csv";   // จากแท็บรายนักเกษตร (ไม่บังคับ)
+const SHOW_NAMES   = true;            // false = แสดงเฉพาะรหัส ไม่แสดงชื่อ-สกุล (repo เป็น Public)
+const MAX_FARM_ROWS = 500;
+/* ================== */
+
+const $ = s => document.querySelector(s);
+const nf0 = new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
+const nf2 = new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt0 = v => nf0.format(Math.round(v));
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const diffHtml = v => { const r=Math.round(v); return r<0?`<span class="neg">(${nf0.format(-r)})</span>`:`<span class="pos">${nf0.format(r)}</span>`; };
+const diffTxt = v => { const r=Math.round(v); return r<0?`(${nf0.format(-r)})`:nf0.format(r); };
+
+if (window.self === window.top) $("#back").classList.remove("hide");
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  if (text.charCodeAt(0)===0xFEFF) text = text.slice(1);
+  const rows=[]; let row=[], cur="", q=false;
+  for (let i=0;i<text.length;i++){
+    const ch=text[i];
+    if (q){
+      if (ch==='"'){ if (text[i+1]==='"'){cur+='"';i++;} else q=false; }
+      else cur+=ch;
+    } else if (ch==='"') q=true;
+    else if (ch===","){ row.push(cur); cur=""; }
+    else if (ch==="\n"){ row.push(cur); rows.push(row); row=[]; cur=""; }
+    else if (ch==="\r"){ /* skip */ }
+    else cur+=ch;
+  }
+  if (cur!==""||row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function toNum(s){
+  if (s==null) return NaN;
+  let t=String(s).trim(); if(!t) return NaN;
+  let neg=false;
+  if (/^\(.*\)$/.test(t)){ neg=true; t=t.slice(1,-1); }
+  t=t.replace(/[,%\s]/g,"");
+  if (!/^-?\d*\.?\d+$/.test(t)) return NaN;
+  const n=parseFloat(t); return neg?-n:n;
+}
+function zoneKey(z){ const n=parseFloat(z); return isNaN(n)||!/^\d+$/.test(z) ? [1,z] : [0,n]; }
+function zoneSort(a,b){
+  const ka=zoneKey(a), kb=zoneKey(b);
+  if (ka[0]!==kb[0]) return ka[0]-kb[0];
+  return ka[0]===0 ? ka[1]-kb[1] : String(ka[1]).localeCompare(String(kb[1]),"th",{numeric:true});
+}
+
+/* ---------- report.csv -> เขต ---------- */
+function parseReport(src){
+  const rows=typeof src==="string"?parseCSV(src):src; let date=""; const zones=[]; let csvTotal=null;
+  const dre=/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/;
+  for (const r of rows){
+    const cells=r.map(c=>c.trim()).filter(c=>c!=="");
+    if (!cells.length) continue;
+    if (!date){ for (const c of cells){ const m=c.match(dre); if(m){date=m[0];break;} } }
+    if (cells.length<10) continue;
+    const label=cells[0];
+    const n=cells.slice(1).map(toNum);
+    if (n.slice(0,8).some(isNaN)) continue;
+    const z={zone:label, plots:n[0], area:n[1], est:n[2], mill:n[3], std:n[4],
+             cutP:n[6], cutA:n[7], uncP:n[9], uncA:n[10]};
+    // ถ้าไฟล์มีคอลัมน์ NDVI ประเมิน / Diff ที่คำนวณไว้ในชีตแล้ว ให้ใช้ค่านั้น (ตรวจว่าใกล้เคียงสูตรก่อน)
+    const calc=z.area? z.cutA*z.est/z.area : 0;
+    for (let j=9;j<n.length;j++){
+      if (!isNaN(n[j]) && Math.abs(n[j]-calc)<=Math.max(3,calc*0.03) && n[j]>0){
+        z.ndviX=n[j];
+        if (!isNaN(n[j+1]) && Math.abs(n[j+1]-(z.mill-n[j]))<=3) z.diffX=n[j+1];
+        break;
+      }
+    }
+    if (isNaN(z.uncP)) z.uncP=z.plots-z.cutP;
+    if (isNaN(z.uncA)) z.uncA=z.area-z.cutA;
+    if (label==="รวม"||/^total$/i.test(label)){ csvTotal=z; continue; }
+    zones.push(z);
+  }
+  zones.sort((a,b)=>zoneSort(a.zone,b.zone));
+  for (const z of zones){
+    z.tpr = z.area? z.est/z.area : 0;
+    z.ndvi = z.ndviX!=null ? z.ndviX : z.cutA*z.tpr;
+    z.diff = z.diffX!=null ? z.diffX : z.mill - z.ndvi;
+    z.pct = z.area? z.cutA/z.area*100 : 0;
+  }
+  return {date,zones,csvTotal};
+}
+function totals(zs){
+  const t={zone:"รวม",plots:0,area:0,est:0,mill:0,std:0,cutP:0,cutA:0,uncP:0,uncA:0,ndvi:0};
+  for (const z of zs) for (const k of ["plots","area","est","mill","std","cutP","cutA","uncP","uncA","ndvi"]) t[k]+=z[k];
+  t.tpr=t.area?t.est/t.area:0;
+  t.ndvi=t.cutA*t.tpr;            // รวม = ไร่ตัดเสร็จรวม × ตัน/ไร่รวม (ตรงกับ Google dashboard)
+  t.diff=t.mill-t.ndvi; t.pct=t.area?t.cutA/t.area*100:0;
+  return t;
+}
+
+/* ---------- farmers.csv ---------- */
+function parseFarmers(src){
+  const rows=typeof src==="string"?parseCSV(src):src;
+  let h=rows.findIndex(r=>r.some(c=>c.includes("รหัส")) && r.some(c=>c.includes("ชื่อ")));
+  if (h<0) return [];
+  const hdr=rows[h].map(c=>c.trim());
+  let grp=[];
+  if (h>0){ let last=""; grp=rows[h-1].map(c=>{c=c.trim(); if(c) last=c; return last;}); }
+  const lab=hdr.map((c,i)=>((grp[i]||"")+" "+c).replace(/\s+/g," ").trim());
+  const find=fn=>lab.findIndex(fn);
+  const hasCut=l=>l.includes("ตัดเสร็จ"), hasUnc=l=>l.includes("ยังไม่ตัด");
+  const iZone=find(l=>l.includes("เขต")), iCode=find(l=>l.includes("รหัส")), iName=find(l=>l.includes("ชื่อ"));
+  const iCutP=find(l=>hasCut(l)&&l.includes("แปลง")), iCutA=find(l=>hasCut(l)&&l.includes("ไร่")&&!l.includes("%"));
+  const iUncP=find(l=>hasUnc(l)&&l.includes("แปลง")), iUncA=find(l=>hasUnc(l)&&l.includes("ไร่")&&!l.includes("%"));
+  let iPlots=find(l=>l.includes("แปลง")&&!hasCut(l)&&!hasUnc(l));
+  let iArea=find(l=>l.includes("ไร่ทั้งหมด")); if(iArea<0) iArea=find(l=>l.includes("ไร่")&&!hasCut(l)&&!hasUnc(l)&&!l.includes("%"));
+  const g=(r,i)=>i>=0?r[i]:"";
+  const out=[];
+  for (const r of rows.slice(h+1)){
+    const code=String(g(r,iCode)).trim(), name=String(g(r,iName)).trim();
+    if (!code&&!name) continue;
+    if (/^รวม/.test(code)||/^รวม/.test(name)) continue;
+    const cutA=toNum(g(r,iCutA)), uncA=toNum(g(r,iUncA)), cutP=toNum(g(r,iCutP)), uncP=toNum(g(r,iUncP));
+    const f={zone:String(g(r,iZone)).trim(), code, name,
+      cutA:isNaN(cutA)?0:cutA, uncA:isNaN(uncA)?0:uncA, cutP:isNaN(cutP)?0:cutP, uncP:isNaN(uncP)?0:uncP};
+    const pl=toNum(g(r,iPlots)), ar=toNum(g(r,iArea));
+    f.plots=isNaN(pl)?f.cutP+f.uncP:pl; f.area=isNaN(ar)?f.cutA+f.uncA:ar;
+    f.pct=f.area?f.cutA/f.area*100:0;
+    out.push(f);
+  }
+  return out;
+}
+
+/* ---------- state ---------- */
+let Z=[], T=null, F=[], charts={};
+let sortKey="zone", sortDir=1;
+
+async function getText(url){
+  const r=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+  if(!r.ok) throw new Error(r.status);
+  return r.text();
+}
+function showMsg(html){ const m=$("#msg"); m.innerHTML=html; m.classList.remove("hide"); }
+
+async function fetchSheet(){
+  const r=await fetch(API_URL+(API_URL.includes("?")?"&":"?")+"api=report&t="+Date.now(),{cache:"no-store"});
+  if(!r.ok) throw new Error(r.status);
+  const j=await r.json();
+  if(j.error||!j.report) throw new Error(j.error||"no report");
+  return j;
+}
+async function load(){
+  $("#msg").classList.add("hide");
+  let rep, farmRows=null, live=false;
+  if (API_URL){
+    try{ const d=await fetchSheet(); rep=parseReport(d.report); farmRows=d.farmers; live=true; }catch(e){ rep=null; }
+  }
+  if (!rep){
+    try{ rep=parseReport(await getText(REPORT_FILE)); }
+    catch(e){
+      showMsg(`ดึงข้อมูลจาก Google Sheet ไม่สำเร็จ และไม่พบไฟล์ <b>${REPORT_FILE}</b> ตรวจว่า Apps Script ตั้งค่า Anyone และ Deploy เวอร์ชันล่าสุดแล้ว (เปิด <code>.../exec?api=report</code> ต้องขึ้นข้อมูล JSON)`);
+      $("#sum").classList.add("hide"); return;
+    }
+  }
+  if (!rep.zones.length){
+    showMsg(`อ่าน <b>${REPORT_FILE}</b> แล้วไม่พบแถวข้อมูลรายเขต กรุณาตรวจว่าเป็นไฟล์จากแท็บ reportNDVI`);
+    return;
+  }
+  Z=rep.zones; T=totals(Z);
+  if (rep.csvTotal && rep.csvTotal.ndviX!=null){ T.ndvi=rep.csvTotal.ndviX; T.diff=rep.csvTotal.diffX!=null?rep.csvTotal.diffX:T.mill-T.ndvi; }
+  if (document.querySelector(".tab.on").dataset.t==="sum") $("#sum").classList.remove("hide");
+  const now=new Date();
+  const nowTxt=now.toLocaleDateString("th-TH")+" "+now.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
+  $("#stamp").textContent=(live?"● ข้อมูลสดจากชีต  |  ":"")+(rep.date?`ข้อมูล ณ วันที่ ${rep.date}  |  `:"")+`ดึงข้อมูลล่าสุด ${nowTxt}`;
+  renderSummary();
+
+  try{ F=farmRows?parseFarmers(farmRows):parseFarmers(await getText(FARMERS_FILE)); }catch(e){ F=[]; }
+  if (F.length){ $("#tabFarm").classList.remove("hide"); initFarmers(); }
+  else { $("#tabFarm").classList.add("hide"); if(!$("#farm").classList.contains("hide")) setTab("sum"); }
+}
+
+function kpi(cls,l,v,s,vcls){ return `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v ${vcls||""}">${v}</div><div class="s">${s||"&nbsp;"}</div></div>`; }
+
+function renderSummary(){
+  const t=T, pc=x=>t.area?(x/t.area*100).toFixed(1):"0.0";
+  $("#kpis").innerHTML=[
+    kpi("g","พื้นที่รวม (ไร่)",fmt0(t.area),`${fmt0(t.plots)} แปลง`),
+    kpi("g","NDVI ตัดเสร็จ (ไร่)",fmt0(t.cutA),`${fmt0(t.cutP)} แปลง | ${pc(t.cutA)}% ของพื้นที่รวม`),
+    kpi("o","ยังไม่ตัด (ไร่)",fmt0(t.uncA),`${fmt0(t.uncP)} แปลง | ${pc(t.uncA)}%`),
+    kpi("b","อ้อยเข้าหีบ (ตัน)",fmt0(t.mill),`เทียบประเมินทั้งหมด ${t.est?(t.mill/t.est*100).toFixed(1):"0.0"}%`),
+    kpi("b","ไร่ STD เข้าหีบ",fmt0(t.std),`เทียบ NDVI ตัดเสร็จ ${fmt0(t.cutA)} ไร่`),
+    kpi("g","ประเมินจาก NDVI (ตัน)",fmt0(t.ndvi),`${nf2.format(t.tpr)} ตัน/ไร่`),
+    kpi("g","ส่วนต่าง (Diff)",diffTxt(t.diff),"ตัน",t.diff<0?"neg":"pos"),
+  ].join("");
+  drawCharts(); drawZoneTable();
+}
+
+function mk(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($("#"+id),cfg); }
+function drawCharts(){
+  if (typeof Chart==="undefined"){ showMsg("โหลดไลบรารีกราฟ (Chart.js) ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วกด รีเฟรชข้อมูล"); return; }
+  Chart.defaults.font.family='"Sarabun",system-ui,sans-serif';
+  const labels=Z.map(z=>"เขต "+z.zone);
+  mk("c1",{type:"doughnut",data:{labels:["ตัดเสร็จ (NDVI)","ยังไม่ตัด"],
+    datasets:[{data:[T.cutA,T.uncA],backgroundColor:["#0a7d3b","#cfd8dc"],borderWidth:0}]},
+    options:{maintainAspectRatio:false,cutout:"55%",plugins:{legend:{position:"bottom"},
+      tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt0(c.parsed)} ไร่`}}}}});
+  const bar=(a,b,ca,cb,la,lb)=>({type:"bar",data:{labels,datasets:[
+      {label:la,data:a,backgroundColor:ca},{label:lb,data:b,backgroundColor:cb}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:"bottom"},
+      tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmt0(c.parsed.y)}`}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,ticks:{callback:v=>nf0.format(v)}}}}});
+  mk("c2",bar(Z.map(z=>Math.round(z.cutA)),Z.map(z=>Math.round(z.std)),"#0b7a3b","#ffb040","NDVI ตัดเสร็จ (ไร่)","ไร่ STD เข้าหีบ"));
+  mk("c3",bar(Z.map(z=>Math.round(z.mill)),Z.map(z=>Math.round(z.ndvi)),"#2457c5","#4fbf7a","เข้าหีบ (ตัน)","NDVI ประเมิน (ตัน)"));
+}
+
+const COLS=[
+  ["zone","เขต",(z)=>esc(z.zone),"tl"],
+  ["plots","แปลง",z=>fmt0(z.plots)],
+  ["area","ไร่ทั้งหมด",z=>fmt0(z.area)],
+  ["est","ประเมิน (ตัน)",z=>fmt0(z.est)],
+  ["mill","เข้าหีบ (ตัน)",z=>fmt0(z.mill)],
+  ["std","ไร่ STD",z=>fmt0(z.std)],
+  ["cutP","ตัดเสร็จ (แปลง)",z=>fmt0(z.cutP)],
+  ["cutA","ตัดเสร็จ (ไร่)",z=>fmt0(z.cutA)],
+  ["pct","% ตัดเสร็จ",z=>`<span class="pct">${z.pct.toFixed(1)}%<i><b style="width:${Math.min(100,z.pct*5)}%"></b></i></span>`],
+  ["uncP","ยังไม่ตัด (แปลง)",z=>fmt0(z.uncP)],
+  ["uncA","ยังไม่ตัด (ไร่)",z=>fmt0(z.uncA)],
+  ["tpr","ตัน/ไร่",z=>nf2.format(z.tpr)],
+  ["ndvi","NDVI ประเมิน (ตัน)",z=>fmt0(z.ndvi)],
+  ["diff","Diff",z=>diffHtml(z.diff)],
+];
+function drawZoneTable(){
+  const rows=[...Z].sort((a,b)=> sortKey==="zone"? zoneSort(a.zone,b.zone)*sortDir : (a[sortKey]-b[sortKey])*sortDir);
+  const arrow=k=>k===sortKey?(sortDir>0?" ▲":" ▼"):"";
+  $("#zt").innerHTML=
+    `<thead><tr>${COLS.map(c=>`<th data-k="${c[0]}" class="${c[3]||""}">${c[1]}${arrow(c[0])}</th>`).join("")}</tr></thead>`+
+    `<tbody>${rows.map(z=>`<tr>${COLS.map(c=>`<td class="${c[3]||""}">${c[2](z)}</td>`).join("")}</tr>`).join("")}</tbody>`+
+    `<tfoot><tr>${COLS.map(c=>`<td class="${c[3]||""}">${c[2](T)}</td>`).join("")}</tr></tfoot>`;
+  $("#zt").querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{
+    const k=th.dataset.k; if(sortKey===k) sortDir=-sortDir; else {sortKey=k;sortDir=1;} drawZoneTable();
+  }));
+}
+
+/* ---------- รายนักเกษตร ---------- */
+function initFarmers(){
+  const zs=[...new Set(F.map(f=>f.zone).filter(Boolean))].sort(zoneSort);
+  const cur=$("#fzone").value;
+  $("#fzone").innerHTML=`<option value="">ทุกเขต</option>`+zs.map(z=>`<option value="${esc(z)}">เขต ${esc(z)}</option>`).join("");
+  if (zs.includes(cur)) $("#fzone").value=cur;
+  drawFarmers();
+}
+function drawFarmers(){
+  const zone=$("#fzone").value, q=$("#fq").value.trim().toLowerCase(), met=$("#fmetric").value;
+  const list=F.filter(f=>(!zone||f.zone===zone)&&(!q||f.code.toLowerCase().includes(q)||(SHOW_NAMES&&f.name.toLowerCase().includes(q))));
+  const s=k=>list.reduce((a,f)=>a+f[k],0);
+  const noCut=list.filter(f=>f.cutA<=0).length;
+  $("#fkpis").innerHTML=[
+    kpi("g","จำนวนนักเกษตร",fmt0(list.length),zone?`เขต ${esc(zone)}`:"ทุกเขต"),
+    kpi("g","พื้นที่รวม (ไร่)",fmt0(s("area")),`${fmt0(s("plots"))} แปลง`),
+    kpi("g","ตัดเสร็จ (ไร่)",fmt0(s("cutA")),`${fmt0(s("cutP"))} แปลง`),
+    kpi("o","ยังไม่ตัด (ไร่)",fmt0(s("uncA")),`${fmt0(s("uncP"))} แปลง`),
+    kpi("b","ยังไม่มีแปลงตัดเสร็จ",fmt0(noCut),"ราย"),
+  ].join("");
+  $("#fcount").textContent=`พบ ${fmt0(list.length)} ราย`;
+
+  const lbl={cutA:"ตัดเสร็จ (ไร่)",uncA:"ยังไม่ตัด (ไร่)",area:"ไร่ทั้งหมด"}[met];
+  const col={cutA:"#0a7d3b",uncA:"#ffb040",area:"#2457c5"}[met];
+  const top=[...list].sort((a,b)=>b[met]-a[met]).slice(0,15);
+  $("#fctitle").textContent=`15 อันดับแรก : ${lbl}`;
+  if (typeof Chart!=="undefined"){
+    if(charts.fc) charts.fc.destroy();
+    charts.fc=new Chart($("#fc"),{type:"bar",data:{labels:top.map(f=>SHOW_NAMES&&f.name?`${f.code} ${f.name}`:f.code),
+      datasets:[{label:lbl,data:top.map(f=>Math.round(f[met])),backgroundColor:col}]},
+      options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{beginAtZero:true,ticks:{callback:v=>nf0.format(v)}},y:{grid:{display:false},ticks:{font:{size:11}}}}}});
+  }
+  const cols=[["zone","เขต","tl",f=>esc(f.zone)],["code","รหัส","tl",f=>esc(f.code)]];
+  if (SHOW_NAMES) cols.push(["name","ชื่อ-สกุล","tl",f=>esc(f.name)]);
+  cols.push(["plots","แปลง","",f=>fmt0(f.plots)],["area","ไร่ทั้งหมด","",f=>fmt0(f.area)],
+    ["cutP","ตัดเสร็จ (แปลง)","",f=>fmt0(f.cutP)],["cutA","ตัดเสร็จ (ไร่)","",f=>fmt0(f.cutA)],
+    ["pct","% ตัดเสร็จ","",f=>`<span class="pct">${f.pct.toFixed(1)}%<i><b style="width:${Math.min(100,f.pct)}%"></b></i></span>`],
+    ["uncP","ยังไม่ตัด (แปลง)","",f=>fmt0(f.uncP)],["uncA","ยังไม่ตัด (ไร่)","",f=>fmt0(f.uncA)]);
+  const rows=[...list].sort((a,b)=>b.area-a.area).slice(0,MAX_FARM_ROWS);
+  $("#ft").innerHTML=`<thead><tr>${cols.map(c=>`<th class="${c[2]}">${c[1]}</th>`).join("")}</tr></thead>`+
+    `<tbody>${rows.map(f=>`<tr>${cols.map(c=>`<td class="${c[2]}">${c[3](f)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("#fnote").textContent=list.length>MAX_FARM_ROWS?`แสดง ${MAX_FARM_ROWS} รายแรกจาก ${fmt0(list.length)} ราย (เรียงตามไร่ทั้งหมด) — ใช้ช่องค้นหาหรือเลือกเขตเพื่อดูรายอื่น`:"";
+}
+
+/* ---------- events ---------- */
+function setTab(t){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $("#sum").classList.toggle("hide",t!=="sum"); $("#farm").classList.toggle("hide",t!=="farm");
+  if (t==="farm" && F.length) drawFarmers();
+}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.t)));
+$("#refresh").addEventListener("click",load);
+$("#fzone").addEventListener("change",drawFarmers);
+$("#fmetric").addEventListener("change",drawFarmers);
+$("#fq").addEventListener("input",drawFarmers);
+load();
+setInterval(()=>{ if(!document.hidden) load(); }, REFRESH_SEC*1000);
+</script>
+</body>
+</html>
